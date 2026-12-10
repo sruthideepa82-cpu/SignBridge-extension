@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BACKEND_ORIGIN } from '../lib/config.js';
+import { BACKEND_ORIGIN, IS_LOCAL_BACKEND } from '../lib/config.js';
 import { EXPERIMENTAL_LABEL, NOT_A_TRANSLATION, interpretRecognition } from '../lib/recognition.js';
 import { BroadcastIcon, CameraIcon, MessageIcon, PlayIcon, StopIcon } from '../ui/icons.jsx';
 import CameraPreview from './CameraPreview.jsx';
@@ -24,7 +24,7 @@ function statusLabel(connection, cameraRunning) {
 function backendLabel(connection) {
   if (connection === 'checking') return 'Checking';
   if (connection === 'offline') return 'Offline';
-  return 'Local';
+  return IS_LOCAL_BACKEND ? 'Local' : 'Hosted';
 }
 
 export default function App() {
@@ -38,6 +38,7 @@ export default function App() {
     },
   });
   const [tab, setTab] = useState('live');
+  const [browserError, setBrowserError] = useState('');
   const tabRefs = useRef({});
 
   // All panels stay mounted. Switching tabs only hides one, so recognition, the preview, the composer and caption
@@ -105,6 +106,18 @@ export default function App() {
       <div className="panel" role="tabpanel" id="panel-live" aria-labelledby="tab-live" hidden={tab !== 'live'}>
         <div className="panel-stack">
           <section className="card camera-card" aria-labelledby="camera-heading">
+            <div className="panel-stack">
+              <button type="button" className="button primary" onClick={async () => {
+                try {
+                  setBrowserError('');
+                  await chrome.windows.create({ url: chrome.runtime.getURL('recognition.html'), type: 'popup', width: 760, height: 860 });
+                } catch {
+                  setBrowserError('Could not open the browser camera window. Reload the extension and retry.');
+                }
+              }}>Open browser recognition</button>
+              <p>Use your browser camera without a backend-owned webcam. Only hand landmarks are sent to the backend.</p>
+              {browserError && <p role="alert" className="error">{browserError}</p>}
+            </div>
             <div className="card-head">
               <div>
                 <p className="eyebrow">Live recognition</p>
@@ -127,17 +140,18 @@ export default function App() {
             </div>
 
             <div className="control-row">
-              <button type="button" className="button primary" onClick={start} disabled={busy || cameraRunning}>
+              <button type="button" className="button primary" onClick={start} disabled={!IS_LOCAL_BACKEND || busy || cameraRunning}>
                 <PlayIcon size={16} />
                 Start recognition
               </button>
-              <button type="button" className="button ghost" onClick={stop} disabled={busy || !cameraRunning}>
+              <button type="button" className="button ghost" onClick={stop} disabled={!IS_LOCAL_BACKEND || busy || !cameraRunning}>
                 <StopIcon size={15} />
                 Stop recognition
               </button>
             </div>
 
             {error && <p className="error inline-alert" role="alert">{error}</p>}
+            {!IS_LOCAL_BACKEND && <p>Backend camera controls are unavailable for hosted servers. Use browser recognition above.</p>}
           </section>
 
           <section className="card result-card" aria-labelledby="letter-heading">
@@ -171,7 +185,7 @@ export default function App() {
 
           <footer className="footer">
             <p>{NOT_A_TRANSLATION} The model recognises supported fingerspelled letters only.</p>
-            <p>Local backend: <code>{BACKEND_ORIGIN}</code></p>
+            <p>Backend: <code>{BACKEND_ORIGIN}</code></p>
           </footer>
         </div>
       </div>

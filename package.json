@@ -5,10 +5,11 @@
   "description": "SignBridge Chrome extension (Manifest V3): experimental letter recognition, message composer and meeting captions.",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "node scripts/prepare-vision.mjs && vite build",
     "test": "vitest run"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

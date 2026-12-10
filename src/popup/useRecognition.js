@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getCameraStatus,
+  getHealth,
   getLatestRecognition,
   startCamera,
   stopCamera,
 } from '../lib/apiClient.js';
-import { POLL_INTERVAL_MS } from '../lib/config.js';
+import { IS_LOCAL_BACKEND, POLL_INTERVAL_MS } from '../lib/config.js';
 import { interpretRecognition } from '../lib/recognition.js';
 
 const DEFAULT_API = {
+  getHealth,
   getCameraStatus,
   getLatestRecognition,
   startCamera,
@@ -32,12 +34,12 @@ export function useRecognition({ api = DEFAULT_API, pollIntervalMs = POLL_INTERV
 
   useEffect(() => {
     let cancelled = false;
-    api.getCameraStatus()
+    (IS_LOCAL_BACKEND ? api.getCameraStatus() : api.getHealth())
       .then((status) => {
         if (cancelled) return;
         setConnection('online');
-        runningRef.current = status.running === true;
-        setCameraRunning(status.running === true);
+        runningRef.current = IS_LOCAL_BACKEND && status.running === true;
+        setCameraRunning(IS_LOCAL_BACKEND && status.running === true);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -79,6 +81,7 @@ export function useRecognition({ api = DEFAULT_API, pollIntervalMs = POLL_INTERV
   }, [cameraRunning, api, pollIntervalMs]);
 
   const start = useCallback(async () => {
+    if (!IS_LOCAL_BACKEND) return;
     setBusy(true);
     setError(null);
     try {
@@ -100,6 +103,7 @@ export function useRecognition({ api = DEFAULT_API, pollIntervalMs = POLL_INTERV
   }, [api]);
 
   const stop = useCallback(async () => {
+    if (!IS_LOCAL_BACKEND) return;
     setBusy(true);
     setError(null);
     runningRef.current = false;

@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BACKEND_ORIGIN } from './lib/config.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(resolve(root, 'public', 'manifest.json'), 'utf8'));
@@ -48,7 +47,8 @@ describe('extension manifest', () => {
   });
 
   it('requests only the exact local backend host, with no unrestricted website access', () => {
-    expect(manifest.host_permissions).toEqual([`${BACKEND_ORIGIN}/*`]);
+    // Source manifest is the local-development template; the build replaces this exact permission.
+    expect(manifest.host_permissions).toEqual(['http://127.0.0.1:8000/*']);
     expect(manifest.host_permissions).not.toContain('<all_urls>');
   });
 
@@ -63,6 +63,11 @@ describe('extension manifest', () => {
 
   it('runs one module service worker for capture orchestration', () => {
     expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' });
+  });
+
+  it('allows bundled WASM but no remote script execution for browser recognition', () => {
+    expect(manifest.content_security_policy.extension_pages).toBe("script-src 'self' 'wasm-unsafe-eval'; object-src 'self'");
+    expect(existsSync(resolve(root, 'recognition.html'))).toBe(true);
   });
 
   it('requires Chrome 116 for service-worker to offscreen stream IDs', () => {

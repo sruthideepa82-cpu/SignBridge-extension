@@ -1,7 +1,9 @@
-// The local SignBridge backend. The address matches the documented start command:
-//   uvicorn app.main:app --host 127.0.0.1 --port 8000
-// The manifest's host permission must name exactly the same origin.
-export const BACKEND_ORIGIN = 'http://127.0.0.1:8000';
+// Local development by default; VITE_BACKEND_ORIGIN selects a hosted HTTPS backend at build time.
+// The build also pins the generated manifest's host permission to this exact origin.
+import { validateBackendOrigin } from './backendOrigin.js';
+
+export const BACKEND_ORIGIN = validateBackendOrigin(import.meta.env.VITE_BACKEND_ORIGIN || 'http://127.0.0.1:8000');
+export const IS_LOCAL_BACKEND = ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(BACKEND_ORIGIN).hostname);
 export const API_BASE = `${BACKEND_ORIGIN}/api`;
 
 // How often the popup asks for the newest recognition result while recognition is running.

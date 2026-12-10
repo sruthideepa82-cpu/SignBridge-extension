@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+public/vision/
 
 # Local secrets and logs. Never commit these.
 .env

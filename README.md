@@ -14,7 +14,17 @@ This repository is independent of the SignBridge backend repository. The backend
 
 ## Status
 
-### Signing (existing)
+### Browser-camera migration (new, experimental)
+
+- **Open browser recognition** opens a dedicated extension window with consent and camera controls.
+- Hand landmarks are extracted locally using bundled MediaPipe assets. Only landmark coordinates are posted
+  to the updated backend; raw video stays in the browser.
+- The new stateless API uses the existing experimental letter classifier, not a temporal word/sign model.
+- `VITE_BACKEND_ORIGIN` supports building against an HTTPS backend with a matching exact manifest permission.
+- This is a first migration slice, **not a deployed/authenticated hosted service**. Manual browser validation
+  remains pending. Setup, API details, and production prerequisites: `docs/BROWSER_RECOGNITION.md`.
+
+### Signing (existing backend-camera mode)
 
 - Manifest V3 popup (React, built with Vite).
 - Checks that the local backend is reachable at `http://127.0.0.1:8000`.
@@ -34,7 +44,8 @@ This repository is independent of the SignBridge backend repository. The backend
     or sends a message. Password fields, read-only fields and iframes are not supported.
 - Plain-language errors for an unreachable backend, a camera that will not open, a missing model and timeouts.
 
-The extension does **not** open the webcam. The backend owns the camera.
+In the existing popup recognition mode, the backend owns the camera. The new browser-recognition window owns
+its own camera instead; stop one mode before starting the other.
 
 ### Live Communication (Phase 1)
 
@@ -65,7 +76,8 @@ recognition changes, camera coexistence fixes, new models or new dependencies.
 - Node.js 20.19 or newer (22 LTS recommended) and npm.
 - Chrome or Edge **116 or newer** (the manifest sets `minimum_chrome_version: 116`; service-worker → offscreen stream
   IDs need it).
-- The SignBridge backend running on this computer, with `backend/.env` and a Python environment.
+- A reachable SignBridge backend. Local development uses `backend/.env` and a Python environment;
+  hosted deployment requires the changes and safeguards in `docs/BROWSER_RECOGNITION.md`.
 - For recognition: a webcam connected to this computer.
 - For Live Communication: a Gemini-enabled backend (`GEMINI_API_KEY` in `backend/.env`).
 
@@ -109,8 +121,9 @@ extension is packaged/signed. See `docs/ARCHITECTURE.md` for the maintenance pro
 | `tabCapture` | Captures **audio from the tab the user selected**. It is the only way to receive audio played by another tab without using the microphone. |
 | `offscreen` | Gives the extension a hidden document with `AudioContext`, `AudioWorklet` and `WebSocket`, because a service worker has no DOM. |
 
-- `host_permissions`: `http://127.0.0.1:8000/*` only. There is no `<all_urls>`, no `meet.google.com` host permission,
-  no content script, no camera or microphone permission and no `tabs` permission.
+- `host_permissions`: `http://127.0.0.1:8000/*` by default, or the exact configured HTTPS origin in a hosted build.
+  There is no `<all_urls>`, no `meet.google.com` host permission, no content script, no microphone permission
+  and no `tabs` permission. Browser recognition requests camera access interactively with `getUserMedia`.
 - The background service worker orchestrates only; it never handles audio or transcript text.
 - The captions window is a separate extension window. It is not an injected overlay.
 
