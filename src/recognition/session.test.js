@@ -1,17 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserRecognitionSession } from './session.js';
+import { interpretRecognition } from '../lib/recognition.js';
+import { readFileSync } from 'node:fs';
+
+const previewStyles = readFileSync('src/recognition/styles.css', 'utf8');
+
+// Synthetic normalized image landmarks. Not a recording or evidence of physical-camera accuracy.
+const sampleHand = (x = 0.3, scale = 1) => Array.from({ length: 21 }, (_, i) => ({
+  x: x + scale * i * 0.005, y: 0.6 - scale * i * 0.01, z: -scale * i * 0.002,
+}));
+const xyz = (hand) => hand.map(({ x, y, z }) => [x, y, z]);
 
 const deferred = () => {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
+  let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
 };
 
 function setup(overrides = {}) {
   const track = { stop: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() };
   const stream = { getTracks: () => [track] };
   const video = { play: vi.fn().mockResolvedValue(), srcObject: null, currentTime: 1, readyState: 2 };
-  const detector = { close: vi.fn(), detectForVideo: vi.fn().mockReturnValue({ landmarks: [[{ x: 0.1, y: 0.2, z: 0.3 }]] }) };
+  const detector = { close: vi.fn(), detectForVideo: vi.fn().mockReturnValue({ landmarks: [sampleHand()] }) };
   const options = {
     video,
     createDetector: vi.fn().mockResolvedValue(detector),
@@ -31,7 +42,7 @@ describe('browser recognition session', () => {
     const { session, options, track, detector, video } = setup();
     await session.start();
     expect(options.getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false }));
-    expect(options.predict).toHaveBeenCalledWith([[[0.1, 0.2, 0.3]]], 1, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(options.predict).toHaveBeenCalledWith([xyz(sampleHand())], 1, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     session.stop();
     expect(track.stop).toHaveBeenCalledOnce();
     expect(detector.close).toHaveBeenCalledOnce();
@@ -110,5 +121,138 @@ describe('browser recognition session', () => {
     track.addEventListener.mock.calls[0][1]();
     expect(session.stopped).toBe(true);
     expect(options.onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Camera disconnected') }));
+  });
+
+  it('clears the letter and confidence locally without sending empty hands', async () => {
+    vi.useFakeTimers();
+    const { session, options, detector, video } = setup({
+      predict: vi.fn().mockResolvedValue({ status: 'recognized', label: 'A', confidence: 0.9 }),
+    });
+    await session.start();
+    expect(interpretRecognition(options.onResult.mock.lastCall[0]).letter).toBe('A');
+    detector.detectForVideo.mockReturnValue({ landmarks: [] });
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    const cleared = options.onResult.mock.lastCall[0];
+    expect(cleared).toMatchObject({ status: 'no_hand', label: null, confidence: null });
+    expect(interpretRecognition(cleared)).toMatchObject({ letter: null, confidence: null });
+    video.currentTime = 3;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(options.predict).toHaveBeenCalledTimes(1);
+    session.stop();
+  });
+
+  it('continues detection while prediction is pending, ignores stale results, and resumes', async () => {
+    vi.useFakeTimers();
+    const request = deferred();
+    const predict = vi.fn().mockImplementationOnce(() => request.promise)
+      .mockResolvedValue({ status: 'recognized', label: 'B', confidence: 0.8 });
+    const { session, detector, video, options } = setup({ predict });
+    await session.start();
+    detector.detectForVideo.mockReturnValue({ landmarks: [] });
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(options.onResult).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'no_hand' }));
+    // A reappearing hand must not receive the preceding hand's prediction.
+    detector.detectForVideo.mockReturnValue({ landmarks: [sampleHand()] });
+    video.currentTime = 3;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(predict).toHaveBeenCalledTimes(1);
+    request.resolve({ status: 'recognized', label: 'A', confidence: 0.99 });
+    await Promise.resolve();
+    expect(options.onResult).toHaveBeenCalledTimes(1);
+    video.currentTime = 4;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(predict).toHaveBeenCalledTimes(2);
+    expect(options.onResult).toHaveBeenLastCalledWith(expect.objectContaining({ label: 'B' }));
+    session.stop();
+  });
+
+  it('does not request recognition while the first frames have no hands', async () => {
+    vi.useFakeTimers();
+    const { session, options, detector, video } = setup();
+    detector.detectForVideo.mockReturnValue({ landmarks: [] });
+    await session.start();
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(options.predict).not.toHaveBeenCalled();
+    expect(options.onResult).toHaveBeenCalledOnce();
+    session.stop();
+  });
+
+  it('does not restore a stale letter or stop local detection when an old request fails after hand loss', async () => {
+    vi.useFakeTimers();
+    const request = deferred();
+    const { session, options, detector, video } = setup({ predict: vi.fn(() => request.promise) });
+    await session.start();
+    detector.detectForVideo.mockReturnValue({ landmarks: [] });
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    request.reject(new Error('Old request failed'));
+    await Promise.resolve();
+    expect(options.onError).not.toHaveBeenCalled();
+    expect(session.stopped).toBe(false);
+    expect(options.onResult).toHaveBeenCalledOnce();
+    expect(options.onResult).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'no_hand', confidence: null }));
+    session.stop();
+  });
+
+  it.each([
+    ['left to right in the input image', 0.2, 0.6],
+    ['right to left in the input image', 0.6, 0.2],
+  ])('preserves raw coordinates when moving %s', async (_name, from, to) => {
+    vi.useFakeTimers();
+    const { session, options, detector, video } = setup();
+    detector.detectForVideo.mockReturnValue({ landmarks: [sampleHand(from)] });
+    await session.start();
+    detector.detectForVideo.mockReturnValue({ landmarks: [sampleHand(to)] });
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(options.predict.mock.calls.map(([hands]) => hands[0][0][0])).toEqual([from, to]);
+    expect(options.predict.mock.calls[1][0][0].flat()).toHaveLength(63);
+    session.stop();
+  });
+
+  it.each(['Left', 'Right'])('does not reinterpret anatomical %s labels as screen position or model features', async (side) => {
+    vi.useFakeTimers();
+    const { session, options, detector } = setup();
+    const detection = {
+      landmarks: [sampleHand(0.7), sampleHand(0.1)],
+      handedness: [[{ categoryName: side }], [{ categoryName: side === 'Left' ? 'Right' : 'Left' }]],
+      // Deliberately different: world coordinates must not replace normalized image xyz.
+      worldLandmarks: [sampleHand(8), sampleHand(9)],
+    };
+    detector.detectForVideo.mockReturnValue(detection);
+    await session.start();
+    expect(options.predict.mock.calls[0][0]).toEqual(detection.landmarks.map(xyz));
+    expect(detection.handedness[0][0].categoryName).toBe(side);
+    session.stop();
+  });
+
+  it.each([
+    ['towards', 1, 1.5],
+    ['away from', 1.5, 1],
+  ])('preserves Z sign/order for synthetic scale changes representing movement %s the camera', async (_name, from, to) => {
+    vi.useFakeTimers();
+    const { session, options, detector, video } = setup();
+    detector.detectForVideo.mockReturnValue({ landmarks: [sampleHand(0.3, from)] });
+    await session.start();
+    detector.detectForVideo.mockReturnValue({ landmarks: [sampleHand(0.3, to)] });
+    video.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(200);
+    const sent = options.predict.mock.calls.map(([hands]) => hands[0]);
+    expect(sent).toEqual([xyz(sampleHand(0.3, from)), xyz(sampleHand(0.3, to))]);
+    expect(sent[1][8][2]).toBeLessThan(0); // Relative fingertip depth is not flipped.
+    expect(sent[1][0][2]).toBeCloseTo(0); // Wrist is still the depth origin, not a range sensor.
+    session.stop();
+  });
+
+  it('keeps the established preview reflection in CSS, not detector input', async () => {
+    vi.useFakeTimers();
+    const { session, detector, video } = setup();
+    await session.start();
+    expect(previewStyles).toMatch(/\.browser-recognition video\s*\{[^}]*transform:\s*scaleX\(-1\)/);
+    expect(detector.detectForVideo).toHaveBeenCalledWith(video, expect.any(Number));
+    session.stop();
   });
 });

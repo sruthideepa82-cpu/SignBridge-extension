@@ -1,5 +1,6 @@
 body { margin: 0; min-width: 360px; }
 .browser-recognition { width: auto; max-width: 720px; margin: auto; display: grid; gap: 16px; }
+/* Display-only selfie reflection. This does not mirror detectForVideo() input or API coordinates. */
 .browser-recognition video { width: 100%; aspect-ratio: 4 / 3; background: #171226; border-radius: 16px; transform: scaleX(-1); }
 .browser-recognition code { overflow-wrap: anywhere; }
 .browser-recognition label { display: flex; gap: 10px; align-items: flex-start; }

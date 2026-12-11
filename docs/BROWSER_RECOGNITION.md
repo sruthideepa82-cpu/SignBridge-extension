@@ -19,8 +19,13 @@ at runtime. The model is for landmark detection, not ISL classification. No micr
 
 The preview is mirrored using CSS; the detector receives unmirrored video, matching the backend's OpenCV
 capture convention. Only up to two hands, each with 21 xyz points, and a frame sequence are sent. There is
-one request in flight at a time and no stale-frame queue. Detection is throttled to at most five requests/second.
+one request in flight at a time and no stale-frame queue. Detection runs independently of network completion
+at a 200 ms cadence (up to five requests/second when hands are present). Empty detections clear the displayed
+letter/confidence locally, skip recognition requests, and invalidate old responses. Recognition resumes on a
+new hand frame after any outstanding request settles.
 Results stay in this window; this initial slice does not feed the popup composer or persist captions.
+
+Coordinate audit, compatibility details, and the physical movement checklist: `docs/COORDINATE_AUDIT.md`.
 
 ## Hosted configuration
 

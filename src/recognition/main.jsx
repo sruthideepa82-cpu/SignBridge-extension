@@ -61,6 +61,7 @@ function RecognitionWindow() {
     <section className="card panel-stack">
       <p>The camera runs in this extension window. Raw video stays on your device. Hand landmarks are sent to <code>{BACKEND_ORIGIN}</code> for letter recognition.</p>
       <p>No microphone is used. Closing this window stops the camera. Meet may need to release the camera first.</p>
+      <p>The preview is a mirror; model coordinates are not mirrored. Landmark Z describes depth relative to the wrist, not how far your hand is from the camera.</p>
       <label><input type="checkbox" checked={consent} disabled={state !== 'off'} onChange={(event) => setConsent(event.target.checked)} /> I agree to camera capture and sending hand landmarks to this backend.</label>
       <video ref={video} muted playsInline aria-label="Local camera preview" />
       <p role="status">{state === 'starting' ? 'Loading local hand detector / waiting for camera permission…' : state === 'running' ? 'Camera on — sending hand landmarks' : 'Camera off'}</p>

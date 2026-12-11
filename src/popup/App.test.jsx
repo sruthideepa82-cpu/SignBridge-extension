@@ -110,6 +110,27 @@ describe('SignBridge popup', () => {
     expect(screen.queryByText('M')).not.toBeInTheDocument();
   });
 
+  it('clears a previously recognized letter and confidence when the legacy backend reports no hand, then resumes', async () => {
+    let hasHand = true;
+    let sequence = 0;
+    vi.stubGlobal('fetch', fakeBackend({
+      '/camera/status': () => jsonResponse(cameraOn),
+      '/recognition/latest': () => jsonResponse({
+        ...(hasHand ? recognized('K') : { status: 'no_hand', label: null, confidence: null, threshold: 0.7 }),
+        frame_sequence: ++sequence,
+      }),
+    }));
+    render(<App />);
+    await waitFor(() => expect(document.querySelector('.letter')).toHaveTextContent('K'));
+    expect(screen.getByRole('progressbar', { name: 'Recognition confidence' })).toBeInTheDocument();
+    hasHand = false;
+    await waitFor(() => expect(document.querySelector('.letter')).toHaveTextContent('–'));
+    expect(screen.queryByRole('progressbar', { name: 'Recognition confidence' })).not.toBeInTheDocument();
+    expect(screen.getByText('Show one hand')).toBeInTheDocument();
+    hasHand = true;
+    await waitFor(() => expect(document.querySelector('.letter')).toHaveTextContent('K'));
+  });
+
   it('stops recognition through the backend and clears the letter', async () => {
     const fetchMock = fakeBackend({
       '/camera/status': () => jsonResponse(cameraOn),
