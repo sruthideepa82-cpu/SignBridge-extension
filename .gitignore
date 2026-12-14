@@ -8,3 +8,9 @@ public/vision/
 .env.*
 !.env.example
 *.log
+
+# Local phrase-training data, checkpoints and Python caches
+training/.venv/
+training/artifacts/
+training/__pycache__/
+training/**/__pycache__/

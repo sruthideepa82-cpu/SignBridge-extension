@@ -1,0 +1,6 @@
+# Versions used by the local training run. Use a separate environment when installing.
+mediapipe==1.2.2
+numpy==2.5.4
+opencv-contrib-python==5.0.0.93
+torch==2.15.0
+scikit-learn==1.8.0

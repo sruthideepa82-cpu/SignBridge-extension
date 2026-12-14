@@ -1,0 +1,15 @@
+[
+  {"id":"P001","phrase":"AGREE","folder":"AGREE","category":"Response","static_only":true},
+  {"id":"P002","phrase":"Can you repeat that please","folder":"can you repeat that please","category":"Conversation"},
+  {"id":"P003","phrase":"Congratulations","folder":"congratulations","category":"Social"},
+  {"id":"P004","phrase":"Do not worry","folder":"do not worry","category":"Reassurance"},
+  {"id":"P005","phrase":"Hi, how are you","folder":"hi how are you","category":"Greeting"},
+  {"id":"P006","phrase":"How old are you","folder":"how old are you","category":"Personal"},
+  {"id":"P007","phrase":"I am really grateful","folder":"i am really grateful","category":"Gratitude"},
+  {"id":"P008","phrase":"My name is XXXXXXXX","caption":"My name is …","folder":"my name is xxxxxxxx","category":"Introduction"},
+  {"id":"P009","phrase":"Nice to meet you","folder":"nice to meet you","category":"Introduction"},
+  {"id":"P010","phrase":"Thank you so much","folder":"thank you so much","category":"Gratitude"},
+  {"id":"P011","phrase":"You are good","folder":"You are good","category":"Compliment"},
+  {"id":"P012","phrase":"You are welcome","folder":"you are welcome","category":"Courtesy"},
+  {"id":"P013","phrase":"You can do it","folder":"you can do it","category":"Encouragement"}
+]
