@@ -247,11 +247,12 @@ describe('browser recognition session', () => {
     session.stop();
   });
 
-  it('keeps the established preview reflection in CSS, not detector input', async () => {
+  it('keeps both the preview and detector input unmirrored', async () => {
     vi.useFakeTimers();
     const { session, detector, video } = setup();
     await session.start();
-    expect(previewStyles).toMatch(/\.browser-recognition video\s*\{[^}]*transform:\s*scaleX\(-1\)/);
+    expect(previewStyles).toMatch(/\.browser-recognition video\s*\{[^}]*transform:\s*none/);
+    expect(previewStyles).not.toMatch(/scaleX\(-1\)/);
     expect(detector.detectForVideo).toHaveBeenCalledWith(video, expect.any(Number));
     session.stop();
   });

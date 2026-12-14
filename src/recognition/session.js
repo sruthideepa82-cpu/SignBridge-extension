@@ -34,8 +34,8 @@ export class BrowserRecognitionSession {
       if (this.stopped) return;
       if (this.video.readyState >= 2 && this.video.currentTime !== this.lastVideoTime) {
         this.lastVideoTime = this.video.currentTime;
-        // CSS mirrors only the preview. The video pixels and xyz sent to the model
-        // stay in input-image coordinates, matching training. Z is wrist-relative,
+        // The preview, video pixels and xyz sent to the model stay in unmirrored
+        // input-image coordinates, matching training. Z is wrist-relative,
         // not a camera-distance measurement. Handedness does not select/reorder hands.
         const detected = this.detector.detectForVideo(this.video, performance.now());
         const hands = detected.landmarks.map((hand) => hand.map(({ x, y, z }) => [x, y, z]));
